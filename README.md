@@ -615,8 +615,8 @@ The following rules illustrate how type inference and polymorphism are handled b
 - $\Gamma$ is the typing context, mapping identifiers to type schemes.
 - $\tau$ denotes a type, while $S$ denotes a substitution.
 - $\Gamma \vdash t : \tau, S$ means that expression $t$ has type $\tau$, producing substitution $S$.
-- $\operatorname{unify}(\tau_1,\tau_2)$ computes a substitution that makes the two types equal, if one exists.
-- $\operatorname{gener}(\Gamma,\tau)$ generalizes type $\tau$ with respect to context $\Gamma$, producing a type scheme.
+- $\mathrm{unify}(\tau_1,\tau_2)$ computes a substitution that makes the two types equal, if one exists.
+- $\mathrm{gener}(\Gamma,\tau)$ generalizes type $\tau$ with respect to context $\Gamma$, producing a type scheme.
 
 Fresh variables are type variables that have not been used before.
 
@@ -633,9 +633,9 @@ $$
 \
 S_1\Gamma \vdash t_2 : \tau_2, S_2
 \
-S_3 = \operatorname{unify}(S_2\tau_1,\text{int})
+S_3 = \mathrm{unify}(S_2\tau_1,\text{int})
 \
-S_4 = \operatorname{unify}(S_3\tau_2,\text{int})
+S_4 = \mathrm{unify}(S_3\tau_2,\text{int})
 \end{array}
 }{
 \Gamma \vdash t_1+t_2 : \text{int}, S_4S_3S_2S_1
@@ -655,9 +655,9 @@ S_1\Gamma \vdash t_2 : \tau_2, S_2
 \
 S_2S_1\Gamma \vdash t_3 : \tau_3, S_3
 \
-S_4 = \operatorname{unify}(S_3S_2\tau_1,\text{bool})
+S_4 = \mathrm{unify}(S_3S_2\tau_1,\text{bool})
 \
-S_5 = \operatorname{unify}(S_4S_3\tau_2,S_4\tau_3)
+S_5 = \mathrm{unify}(S_4S_3\tau_2,S_4\tau_3)
 \end{array}
 }{
 \Gamma \vdash
@@ -675,7 +675,7 @@ $$
 \frac{
 \Gamma \vdash t_1 : \tau_1, S_1
 \qquad
-S_1\Gamma[x \mapsto \operatorname{gener}(S_1\Gamma,\tau_1)]
+S_1\Gamma[x \mapsto \mathrm{gener}(S_1\Gamma,\tau_1)]
 \vdash t_2 : \tau_2, S_2
 }{
 \Gamma \vdash
@@ -699,7 +699,7 @@ $$
 \Gamma[f\mapsto\tau'][x\mapsto\tau'']
 \vdash t_1 : \tau_1,S_1
 \
-S_2 = \operatorname{unify}(S_1\tau',S_1\tau''\to\tau_1)
+S_2 = \mathrm{unify}(S_1\tau',S_1\tau''\to\tau_1)
 \
 S_2S_1\Gamma[f\mapsto S_2S_1\tau']
 \vdash t_2 : \tau_2,S_3
