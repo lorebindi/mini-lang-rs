@@ -482,7 +482,7 @@ $$
 - Logical AND:
 
 $$
-\frac{\Gamma \vdash t_1 : \mathrm{Bool} \quad \Gamma \vdash t_2 : \mathrm{Bool}}{\Gamma \vdash t_1\ \texttt{&&}\ t_2 : \mathrm{Bool}} \quad \text{(And)}
+\frac{\Gamma \vdash t_1 : \mathrm{Bool} \quad \Gamma \vdash t_2 : \mathrm{Bool}}{\Gamma \vdash t_1\ \mathrm{and}\ t_2 : \mathrm{Bool}} \quad \text{(And)}
 $$
 
 - Logical NOT
