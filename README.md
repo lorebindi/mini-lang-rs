@@ -67,7 +67,11 @@ $$
 \langle \sigma,e_1+e_2\rangle
 \longrightarrow_e n_1\ \mathcal{O}(+)\ n_2
 }
-\\[1.5em]
+\end{gathered}
+$$
+
+$$
+\begin{gathered}
 \text{Minus}\quad
 \frac{
 \langle \sigma,e_1\rangle\longrightarrow_e n_1
@@ -462,44 +466,23 @@ $$
 
 ###### Operators
 
-- Arithmetic operators: 
-  - for $op \in {+, -, *}$:
-
-      $$
-      \frac{
-      \Gamma \vdash t_1:Int
-      \qquad
-      \Gamma \vdash t_2:Int
-      }{
-      \Gamma \vdash t_1\ op\ t_2:Int
-      }
-      \quad \text{(Arith)}
-      $$
-
-- Comparison
-
-  $$
-  \frac{
-  \Gamma \vdash t_1:Int
-  \qquad
-  \Gamma \vdash t_2:Int
-  }{
-  \Gamma \vdash t_1 < t_2:Bool
-  }
-  \quad \text{(Lt)}
-  $$
-
-- Logical AND
+- Arithmetic operators:
+  - for $op \in \{+, -, *\}$:
 
 $$
-\frac{
-\Gamma \vdash t_1:Bool
-\qquad
-\Gamma \vdash t_2:Bool
-}{
-\Gamma \vdash t_1\ \&\& \ t_2:Bool
-}
-\quad \text{(And)}
+\frac{\Gamma \vdash t_1 : \mathrm{Int} \quad \Gamma \vdash t_2 : \mathrm{Int}}{\Gamma \vdash t_1\ \mathrm{op}\ t_2 : \mathrm{Int}} \quad \text{(Arith)}
+$$
+
+- Comparison:
+
+$$
+\frac{\Gamma \vdash t_1 : \mathrm{Int} \quad \Gamma \vdash t_2 : \mathrm{Int}}{\Gamma \vdash t_1 < t_2 : \mathrm{Bool}} \quad \text{(Lt)}
+$$
+
+- Logical AND:
+
+$$
+\frac{\Gamma \vdash t_1 : \mathrm{Bool} \quad \Gamma \vdash t_2 : \mathrm{Bool}}{\Gamma \vdash t_1\ \texttt{&&}\ t_2 : \mathrm{Bool}} \quad \text{(And)}
 $$
 
 - Logical NOT
