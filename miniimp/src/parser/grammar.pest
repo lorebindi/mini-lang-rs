@@ -1,5 +1,6 @@
 // 1. Base Element
 WHITESPACE = _{ " " | "\t" | "\r" | "\n" }
+COMMENT = _{ "//" ~ (!("\n" | "\r") ~ ANY)* }
 ident = @{ ASCII_ALPHA ~ (ASCII_ALPHANUMERIC | "_")* }
 number = @{ ASCII_DIGIT+ }
 neg_number = {"(" ~ "-" ~ number ~ ")"}

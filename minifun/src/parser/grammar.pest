@@ -2,6 +2,7 @@
 // 1. Base Elements
 // ==========================
 WHITESPACE = _{ " " | "\t" | "\r" | "\n" }
+COMMENT = _{ "//" ~ (!("\n" | "\r") ~ ANY)* }
 
 number = @{ "-"? ~ ASCII_DIGIT+ }
 
