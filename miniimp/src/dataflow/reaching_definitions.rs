@@ -22,8 +22,8 @@ pub enum DefSite{
 /// Identifies a variable assignment (definition) within the control-flow graph.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct VarAssignment{
-    name: String, // Name of the assigned variable.
-    origin: DefSite // Where this definition originates (program entry or CFG statement).
+    pub(crate) name: String, // Name of the assigned variable.
+    pub(crate) origin: DefSite // Where this definition originates (program entry or CFG statement).
 }
 
 pub type DefId = usize;
@@ -38,8 +38,9 @@ struct CollectedDefs {
 
 /// Result of the reaching-definitions analysis.
 pub struct ReachingDefs {
-    pub defs: Vec<VarAssignment>, // All definitions, indexed by 'DefId'.
-    pub blocks: Vec<BlockFacts<DefId>>, // IN and OUT sets, indexed by 'BlockId.0'.
+    pub(crate) defs: Vec<VarAssignment>, // All definitions, indexed by 'DefId'.
+    pub(crate) blocks: Vec<BlockFacts<DefId>>, // IN and OUT sets, indexed by 'BlockId.0'.
+    pub(crate) input_def: DefId,                           // Index of the synthetic initial definition for the program input variable.
 }
 
 /// Collects every definition and computes the Gen and Kill sets of each block.
@@ -147,7 +148,7 @@ pub fn reaching_def_analysis (prog: &Prog, cf_graph: &CfGraph) -> ReachingDefs {
     };
     fixpoint(&mut result, cf_graph.entry(), 0..n, reach_defs_step);
 
-    ReachingDefs {defs: info.defs, blocks: result}
+    ReachingDefs {defs: info.defs, blocks: result, input_def: info.input_def}
 }
 
 #[cfg(test)]

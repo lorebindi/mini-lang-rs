@@ -27,7 +27,7 @@ pub enum BasicStmt {
 ///
 /// In minimal CFG mode, each block contains exactly one statement. In maximal CFG mode,
 /// linear sequences of non-branching instructions are stored into a single block.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct BasicBlock {
     pub stmts: Vec<BasicStmt>,
 }
@@ -61,6 +61,7 @@ struct Fragment {
 /// - 'pred': Inverted adjacency lists tracking incoming predecessors for flow analysis and merging.
 /// - 'entry': Unique initial node.
 /// - 'exit': Unique terminal sink node.
+#[derive(Clone)]
 pub struct CfGraph {
     blocks: Vec<BasicBlock>,
     succ: Vec<Vec<BlockId>>,  // succ[b] = successors of b
@@ -81,20 +82,26 @@ impl CfGraph {
         }
     }
 
-    // Returns the BlockId of the entry of the cfg
+    /// Returns a read-only view of all basic blocks in the CFG.
+    pub fn blocks(&self) -> &[BasicBlock] {&self.blocks}
+    /// Returns the BlockId of the entry of the cfg
     pub fn entry(&self) -> BlockId { self.entry }
-    // Returns the BlockId of the exit of the cfg
+    /// Returns the BlockId of the exit of the cfg
     pub fn exit(&self) -> BlockId { self.exit }
-    // Returns a slice on the Vec of successors of b
+    /// Returns a slice on the Vec of successors of b
     pub fn successors(&self, b: BlockId) -> &[BlockId] { &self.succ[b.0] }
-    // Returns a slice on the Vec of predecessors of b
+    /// Returns a slice on the Vec of predecessors of b
     pub fn predecessors(&self, b: BlockId) -> &[BlockId] { &self.pred[b.0] }
-    // Returns a reference to the BasicBlock with 'b' as BlockId
+    /// Returns a reference to the BasicBlock with 'b' as BlockId
     pub fn block(&self, b: BlockId) -> &BasicBlock { &self.blocks[b.0] }
-    // Returns the number of blocks in the current cfg
+    /// Returns the number of blocks in the current cfg
     pub fn num_blocks(&self) -> usize { self.blocks.len() }
+    /// mutable access to block's instructions
+    pub fn stmts_mut(&mut self, b: BlockId) -> &mut [BasicStmt] {
+        &mut self.blocks[b.0].stmts
+    }
 
-    // Add an empty block to the cfg
+    /// Add an empty block to the cfg
     fn add_empty_block(&mut self) -> BlockId {
         let id = BlockId(self.blocks.len());
         self.blocks.push(BasicBlock::new());
@@ -103,14 +110,14 @@ impl CfGraph {
         id
     }
 
-    // Add a block to the cfg with a specific stmt
+    /// Add a block to the cfg with a specific stmt
     fn add_block(&mut self, stmt: BasicStmt) -> BlockId {
         let id = self.add_empty_block();
         self.blocks[id.0].add_stmt(stmt);
         id
     }
 
-    // Add an edge between 'from' and 'to' BlockIds
+    /// Add an edge between 'from' and 'to' BlockIds
     fn add_edge(&mut self, from: BlockId, to: BlockId) {
         self.succ[from.0].push(to);
         self.pred[to.0].push(from);
@@ -203,12 +210,15 @@ impl CfGraph {
         (self.succ[p.0].len() == 1).then_some(p)
     }
 
-    /// Return an equivalent cfg that is built with maximal blocks
+    /// Return an equivalent cfg that is built with maximal blocks.
     ///
     /// First it found the heads of minimal blocks chains, then starting
     /// from each head merge it with all the successors that can be absorbed.
     /// Finally links the new maximal blocks following the exit edges of the
     /// last absorbed successor provided by the original cfg.
+    ///
+    /// Block IDs in the output CFG remain dense and are freshly allocated,
+    /// with no preserved correspondence or relationship to the minimal CFG IDs.
     ///
     /// Note: the fictitious Skip introduced as join for the If and the While,
     /// is not filtered during the merge, it will remain as a first stmt in
@@ -325,6 +335,31 @@ mod tests {
         assert_eq!(cfg.successors(b1), &[cfg.exit()]);
         assert_eq!(cfg.successors(b2), &[cfg.exit()]);
         assert_eq!(cfg.predecessors(cfg.exit()).len(), 2);
+    }
+
+    // x := 2; if ... : the guard must be merged with the preceding statement
+    #[test]
+    fn maximal_merges_if_guard_into_previous_block() {
+        let assign = |n: &str, v| Box::new(Cmd::Assign(n.to_string(), ArithExpr::Num(v)));
+        let cmd = Cmd::Seq(
+            assign("x", 2),
+            Box::new(Cmd::If(
+                BoolExpr::True,
+                Box::new(Cmd::Seq(assign("y", 3), assign("x", 4))),
+                assign("x", 1),
+            )),
+        );
+        let maximal = CfGraph::from_ast_minimal(&cmd).to_maximal_blocks();
+
+        assert!(maximal.is_maximal());
+        assert_eq!(maximal.num_blocks(), 5); // entry, [x, guard], then, else, join
+
+        let head = maximal.successors(maximal.entry())[0];
+        assert!(matches!(
+        maximal.block(head).stmts.as_slice(),
+        [BasicStmt::Assign(n, _), BasicStmt::Condition(_)] if n == "x"
+    ));
+        assert_eq!(maximal.successors(head).len(), 2);
     }
 
     // Sequence: x := 1; y := 2

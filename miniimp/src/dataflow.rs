@@ -32,7 +32,7 @@ impl<T> BlockFacts<T> {
 }
 
 /// Returns the variables that appear in a boolean expression.
-fn collect_bool_vars (bool_expr: &BoolExpr, out: &mut HashSet<String>) {
+pub fn collect_bool_vars (bool_expr: &BoolExpr, out: &mut HashSet<String>) {
     match bool_expr {
         BoolExpr::True | BoolExpr::False => {}
         BoolExpr::Not(inner) => collect_bool_vars(inner, out),
@@ -48,7 +48,7 @@ fn collect_bool_vars (bool_expr: &BoolExpr, out: &mut HashSet<String>) {
 }
 
 /// Returns the variables that appear in an arithmetic expression.
-fn collect_arith_vars (arith_expr: &ArithExpr, out: &mut HashSet<String>) {
+pub fn collect_arith_vars (arith_expr: &ArithExpr, out: &mut HashSet<String>) {
     match arith_expr {
         ArithExpr::Num(_) => {}
         ArithExpr::Var(x) => {

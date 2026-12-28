@@ -5,8 +5,8 @@
 //! graph until a fixpoint is reached. It also identifies variables that
 //! may be used before being defined.
 
-use crate::dataflow::{BlockFacts, collect_arith_vars, collect_bool_vars, fixpoint};
-use crate::ast::{Prog, BoolExpr};
+use crate::dataflow::{BlockFacts, fixpoint};
+use crate::ast::{Prog};
 use crate::cf_graph::{CfGraph, BasicBlock, BasicStmt, BlockId};
 
 use std::collections::HashSet;
@@ -85,51 +85,15 @@ pub fn defined_variable_analysis(prog: &Prog, cf_graph: &CfGraph) -> Vec<BlockFa
     let n = result.len();
     // step closure for defined variable analysis
     let def_var_step = |b: BlockId, facts: &[BlockFacts<String>]| {
-        let input = intersect_pred_outputs(facts, cf_graph.predecessors(b));
-        let mut output = input.clone();
-        output.extend(gen_sets[b.0].iter().cloned());
-        (input, output)
+        let def_input = intersect_pred_outputs(facts, cf_graph.predecessors(b));
+        let mut def_output = def_input.clone();
+        def_output.extend(gen_sets[b.0].iter().cloned());
+        (def_input, def_output)
     };
     // computing fixpoint
     fixpoint(&mut result, cf_graph.entry(),0..n, def_var_step);
 
     result
-}
-
-/// Collects variables used before definition across all CFG blocks, plus 'prog.output'
-/// if it is missing from the exit block's output set.
-pub fn get_undefined_variables(prog: &Prog, cf_graph: &CfGraph) -> HashSet<String> {
-    let facts = defined_variable_analysis(prog, cf_graph);
-    let mut undefined = HashSet::new();
-
-    for b in (0..cf_graph.num_blocks()).map(BlockId) {
-        // Variables defined at the current point inside the block
-        let mut defined = facts[b.0].input.clone();
-
-        for stmt in &cf_graph.block(b).stmts {
-            let mut used = HashSet::new();
-            match stmt {
-                BasicStmt::Skip => {}
-                BasicStmt::Assign(_, expr) => collect_arith_vars(expr, &mut used),
-                BasicStmt::Condition(cond) => collect_bool_vars(cond, &mut used),
-            }
-            undefined.extend(used.difference(&defined).cloned());
-
-            // The assigned variable is defined only after its right-hand side
-            if let BasicStmt::Assign(var, _) = stmt {
-                defined.insert(var.clone());
-            }
-        }
-
-
-    }
-
-    // The output variable must be defined at the end of the program
-    if !facts[cf_graph.exit().0].output.contains(&prog.output) {
-        undefined.insert(prog.output.clone());
-    }
-
-    undefined
 }
 
 
@@ -162,12 +126,6 @@ mod tests {
         let cfg = CfGraph::from_ast_minimal(&body);
         let facts = defined_variable_analysis(&prog("out", body), &cfg);
         (cfg, facts)
-    }
-
-    /// Runs 'get_undefined_variables' on the minimal CFG.
-    fn undefined_in(body: Cmd) -> HashSet<String> {
-        let cfg = CfGraph::from_ast_minimal(&body);
-        get_undefined_variables(&prog("out", body), &cfg)
     }
 
     /// Returns the first block whose first statement assigns 'x'.
@@ -264,38 +222,6 @@ mod tests {
             let facts = defined_variable_analysis(&program, &cfg);
             assert_eq!(facts[cfg.exit().0].output, expected);
         }
-    }
-
-    // ---------- get_undefined_variables ----------
-
-    #[test]
-    fn variable_defined_only_in_loop_body_is_undefined_after() {
-        // y := 1; while true do x := 1; out := x + y
-        let body = seq(
-            seq(def("y"), repeat(def("x"))),
-            assign("out", add(var("x"), var("y"))),
-        );
-        assert_eq!(undefined_in(body), set(&["x"]));
-    }
-
-    #[test]
-    fn branches_loop_and_pre_use_undefined_variables() {
-        // y := 1;
-        // if true then (z := 2; while true do x := 3) else (y := 4);
-        // out := x + y + z + w
-        let then_branch = seq(def("z"), repeat(def("x")));
-        let else_branch = def("y");
-        let sum = add(add(add(var("x"), var("y")), var("z")), var("w"));
-        let body = seq(
-            seq(def("y"), branch(then_branch, else_branch)),
-            assign("out", sum),
-        );
-
-        // 'y' is defined before the `if`, so it is guaranteed.
-        // 'x' is only inside the `while` body (0 iterations are possible).
-        // 'z' is only on the `then` branch.
-        // 'w' is never assigned.
-        assert_eq!(undefined_in(body), set(&["x", "z", "w"]));
     }
 
 }
