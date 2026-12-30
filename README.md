@@ -1,7 +1,145 @@
 # mini-lang-rs
-A Rust implementation of two small programming languages, **MiniImp** and **MiniFun**, developed to explore fundamental concepts of programming languages, including parsing, evaluation, operational semantics, type systems and type inference.
+A Rust project implementing two compilers for small programming languages, **MiniImp** and **MiniFun**.
 
-The project is organized as a Cargo workspace containing two independent crates, one for each language.
+Each compiler provides the language-specific parsing and processing pipeline, covering concepts such as operational semantics, control-flow analysis, type checking and type inference.
+
+The project is organized as a Cargo workspace containing two independent crates, one for each compiler.
+
+## Table of Contents
+
+- [Usage](#usage)
+  - [Building](#building)
+  - [Dependencies](#dependencies)
+  - [Running MiniImp](#running-miniimp)
+  - [Running MiniFun](#running-minifun)
+- [MiniImp](#miniimp)
+  - [MiniImp Syntax](#miniimp-syntax)
+  - [MiniImp Parser Implementation](#miniimp-parser-implementation)
+  - [MiniImp Operational Semantics](#miniimp-operational-semantics)
+  - [Control-Flow Graph](#control-flow-graph)
+    - [Minimal Blocks](#minimal-blocks)
+    - [Maximal Blocks](#maximal-blocks)
+  - [Dataflow Analysis](#dataflow-analysis)
+    - [Defined Variables Analysis](#defined-variables-analysis)
+    - [Live Variable Analysis](#live-variable-analysis)
+    - [Reaching Definitions Analysis](#reaching-definitions-analysis)
+  - [Optimizations](#optimizations)
+    - [Undefined Variable Check](#undefined-variable-check)
+    - [Constant Propagation and Constant Folding](#constant-propagation-and-constant-folding)
+    - [Dead Store Elimination](#dead-store-elimination)
+  - [LLVM Code Generation](#llvm-code-generation)
+    - [CFG Translation](#cfg-translation)
+    - [Basic Block Granularity](#basic-block-granularity)
+    - [Stack-to-SSA Conversion](#stack-to-ssa-conversion)
+    - [Verification and Optimizations](#verification-and-optimizations)
+- [MiniFun](#minifun)
+  - [MiniFun Syntax](#minifun-syntax)
+  - [MiniFun Parser Implementation](#minifun-parser-implementation)
+  - [MiniFun Operational Semantics](#minifun-operational-semantics)
+  - [MiniFun Type Checking](#minifun-type-checking)
+    - [MiniFun Type System](#minifun-type-system)
+    - [Basic Typechecker](#basic-typechecker)
+      - [Type Rules](#type-rules)
+      - [Implementation Details](#implementation-details)
+    - [Hindley-Milner Typechecker](#hindley-milner-typechecker)
+      - [Inference Rules](#inference-rules)
+      - [Implementation Details](#implementation-details-1)
+- [Testing](#testing)
+  - [Running Tests](##running-tests)
+
+## Usage
+
+### Dependencies
+
+The project relies on the following external Rust libraries:
+
+- **Pest** (2.8.6): a Parsing Expression Grammar (PEG) parser generator, used by both MiniImp and MiniFun to parse source programs.
+- **pest_derive** (2.8.6): provides the procedural macros used to derive Pest parsers from grammar files.
+- **Inkwell** (0.11): a Rust wrapper for the LLVM API, used by MiniImp for LLVM IR generation. The llvm21-1 feature enables compatibility with LLVM 21.1.
+
+**LLVM** 21.1 is also required to build and use MiniImp's compilation backend.
+
+### Building
+
+Build both compilers in release mode:
+
+```bash
+cargo build --release --workspace
+```
+
+This generates the following executables in `target/release/`:
+
+- `miniimp`
+- `minifun`
+
+### Running MiniImp
+
+MiniImp supports two execution modes through:
+
+- **Interpretation**: interprets the source program using its operational semantics.
+- **Compilation**: compiles the source program to LLVM IR, generates an object file, and links it with a C wrapper.
+
+Interpret a program:
+```bash
+cargo run --release -p miniimp -- run <file> <input>
+```
+
+Compile a program:
+```bash
+cargo run --release -p miniimp -- compile <file>
+```
+
+Compilation generates three files three files in the `miniimp/build/` directory:
+
+- .ll: generated LLVM IR.
+- .o: compiled object file.
+- .out: executable linked with the C wrapper.
+
+Run the resulting executable and provide the input through standard input:
+```bash
+./miniimp/<file>.out
+```
+
+Both execution modes support the --blocks option to select the CFG representation:
+
+- minimal
+- maximal (default)
+
+For example:
+
+```bash
+cargo run --release -p miniimp -- compile <file> --blocks minimal
+```
+```bash
+cargo run --release -p miniimp -- run <file> <input> --blocks maximal
+```
+
+Example source files are available in miniimp/examples/. They use the .imp extension by convention, but the compiler does not enforce any specific file extension. Any plain text file containing valid MiniFun code can be used as input.
+
+The examples can be executed with different input values using the `run_all_examples.sh` script, which runs each program in both interpreted and compiled modes and checks the results against the expected outputs. The script supports both minimal and maximal CFG representations.
+
+### Running MiniFun
+
+Run the MiniFun compiler on a source file:
+
+```bash
+cargo run --release -p minifun -- <file>
+```
+
+By default, MiniFun uses the Hindley–Milner typechecker. You can explicitly select either typechecker using the --typechecker option:
+
+```bash
+cargo run --release -p minifun -- <file> --typechecker hm
+cargo run --release -p minifun -- <file> --typechecker basic
+```
+
+Alternatively, execute the compiled binary:
+
+```bash
+./target/release/minifun <file> --typechecker hm
+```
+
+Example source files are available in minifun/examples/. They use the .fun extension by convention, but the compiler does not enforce any specific file extension. Any plain text file containing valid MiniFun code can be used as input.
 
 ## MiniImp
 
@@ -34,9 +172,41 @@ MiniImp is a simple imperative language supporting arithmetic and boolean expres
              | (<BoolExpr>)
 ```
 
+Keep the following rules in mind when writing MiniImp programs to avoid syntax errors:
+
+- **Statement separation**: Use ; to separate consecutive statements. Do not place a semicolon after the last statement of a parenthesized block unless it is followed by another statement.
+
+- **Multiple statements in a block**: When the body of an if or while contains multiple statements, enclose them in parentheses.
+
+- **Single-statement bodies**: Parentheses are optional when the body of an if or while consists of a single statement.
+
+- **Nested statements**: When a loop or conditional is followed by another statement in the same block, separate them with ;.
+
+- **If-else**: Both then and else branches are mandatory. Use skip when a branch does not need to perform any operation.
+
+- **Negative integers**: Write negative integer literals using parentheses, e.g. (-5).
+
+- **Boolean expressions**: Use not and and for logical negation and conjunction. Comparisons currently support only <.
+
+### MiniImp Parser Implementation
+
+MiniImp uses Pest, a Parsing Expression Grammar (PEG) parser generator for Rust, to parse source programs and construct their corresponding Abstract Syntax Tree (AST).
+
+The grammar is defined in `miniimp/src/parser/grammar.pest`, while the parser implementation is responsible for translating Pest's parse tree into the language-specific AST.
+
+The parser handles:
+
+- **Arithmetic expressions**: integer literals, variables, addition, subtraction and multiplication, respecting operator precedence.
+- **Boolean expressions**: boolean literals, logical negation, conjunction and less-than comparisons.
+- **Commands: assignments**, sequential composition, conditionals, loops and skip.
+- **Program declarations**: extracts the input and output variables and constructs the complete Prog representation.
+
+The parse_program function serves as the main entry point, returning an AST representing the parsed program or None if parsing fails.
+
+
 ### MiniImp Operational Semantics
 
-MiniImp uses a big-step operational semantics to describe how expressions are evaluated and how commands transform the program state.
+MiniImp uses a big-step operational semantics to describe how expressions are evaluated and how commands transform the program memory.
 
 The evaluation relations are defined as follows:
 
@@ -203,7 +373,7 @@ An additional Skip block is introduced as the CFG entry point.
 
 #### Maximal Blocks
 
-A CFG with minimal blocks can be transformed into one with maximal blocks, by merging consecutive blocks.
+A CFG with minimal blocks can be transformed into one with maximal blocks by repeatedly merging consecutive blocks whenever the control-flow structure allows it.
 
 Two blocks can be merged when the target block:
 - Is not the entry block.
@@ -213,6 +383,207 @@ Two blocks can be merged when the target block:
 The statements of the merged blocks are concatenated in the same `Vec<BasicStmt>`. This process continues until no further merge is possible.
 
 As a result, each block contains a maximal sequence of statements that can be executed consecutively without branching.
+
+### Dataflow Analysis
+
+MiniImp implements three dataflow analyses over the control-flow graph (CFG). Each analysis computes information at the entry and exit of every basic block by propagating facts through the graph until a fixpoint is reached.
+
+All analyses support both minimal and maximal CFG representations.
+
+#### Defined Variables Analysis
+
+Defined Variables Analysis is a forward must-analysis that computes the set of variables that have been defined at each program point. For each basic block, it maintains two sets:
+- $Def_{in}(b)$: variables defined at the beginning of the block. 
+- $Def_{out}(b)$: variables defined at the end of the block.
+  
+The analysis uses the following transfer equations:
+
+$$
+Def_{in}(b) = \bigcap_{p \in pred(b)} Def_{out}(p)
+$$
+$$
+Def_{out}(b) = Def_{in}(b) \cup Gen(b)
+$$
+
+where $Gen(b)$ contains the variables defined within the block. At control-flow joins, a variable is considered defined only if it has been defined along every incoming path. The initial set of the entry block contains the program's input variable.
+
+#### Live Variable Analysis
+
+Live Variables Analysis is a backward may-analysis that computes the set of variables whose current values may be used in the future before being overwritten. A variable is considered _live_ at a given program point if its current value may be needed later; otherwise, it is considered _dead_.
+
+For each basic block, it maintains two sets:
+
+- $Live_{in}(b)$: variables that are live at the beginning of the block.
+- $Live_{out}(b)$: variables that are live at the end of the block.
+  
+The analysis propagates information backwards, from successor blocks to predecessor blocks, using the following transfer equations:
+
+$$
+Live_{out}(b) = \bigcup_{s \in succ(b)} Live_{in}(s)
+$$
+$$
+Live_{in}(b) = Gen(b) \cup (Live_{out}(b) \setminus Kill(b))
+$$
+
+where:
+
+- $Gen(b)$ contains the variables used before being assigned within the block.
+- $Kill(b)$ contains the variables assigned within the block.
+
+At control-flow branches, a variable is considered _live_ if it may be needed along at least one successor path. The $Live_{out}$ set of the exit block is initialized with the program's output variable. The analysis iterates until a fixpoint is reached.
+
+
+#### Reaching Definitions Analysis
+
+Reaching Definitions Analysis is a forward may-analysis that computes which variable definitions may reach each program point without being overwritten. Each definition corresponds to a variable assignment and is assigned a unique identifier, allowing different assignments to the same variable to be distinguished.
+
+For each basic block, it maintains two sets:
+- $Reach_{in}(b)$: definitions that reach the beginning of the block.
+- $Reach_{out}(b)$: definitions that reach the end of the block.
+
+The analysis propagates information from predecessor blocks to successor blocks using the following transfer equations:
+
+$$
+Reach_{in}(b) = \bigcup_{p \in pred(b)} Reach_{out}(p)
+$$
+$$
+Reach_{out}(b) = Gen(b) \cup (Reach_{in}(b) \setminus Kill(b))
+$$
+
+where:
+
+- $Gen(b)$ contains the definitions generated within the block that are not subsequently overwritten in the same block.
+- $Kill(b)$ contains all other definitions of the variables assigned within the block, including definitions generated in other blocks and earlier definitions of the same variables.
+
+More formally, let $D$ be the set of all definitions in the program, including the initial definition of the input variable. Then:
+
+$$
+Kill(b) =
+\left(
+\bigcup_{d \in Gen(b)} Defs(var(d))
+\right)
+\setminus Gen(b)
+$$
+
+where:
+
+- $var(d)$ is the variable defined by definition $d$.
+- $Defs(v) = \{d \in D \mid var(d) = v\}$ is the set of all definitions of variable $v$.
+
+At control-flow joins, a definition is considered reaching if it may reach the block along at least one incoming path. The $Reach_{in}$ set of the entry block is initialized with the initial definition of the program's input variable. The analysis iterates until a fixpoint is reached.
+
+### Optimizations
+
+MiniImp implements an optimization pipeline that applies several static analyses and transformations to the control-flow graph (CFG) before code generation.
+
+The pipeline consists of three main steps:
+1) Undefined Variables Check 
+2) Constant Propagation and Constant Folding 
+3) Dead Store Elimination
+
+The optimizations are applied in sequence. If potentially undefined variables are detected, the pipeline returns an error instead of proceeding with the transformations.
+
+The pipeline supports both minimal and maximal CFG representations. Maximal blocks are used by default, while the caller can explicitly select the desired representation.
+
+The resulting optimized CFG is passed to the LLVM code generation backend.
+
+#### Undefined Variable Check
+
+Before applying optimizations, MiniImp checks that every variable is assigned before being used and that the program's output variable is assigned along every possible execution path.
+
+This check relies on Defined Variables Analysis, which determines which variables are guaranteed to have been defined at each program point.
+
+If potentially undefined variables are found, the pipeline reports them as a compile-time error.
+
+#### Constant Propagation and Constant Folding
+
+These two optimizations are combined to simplify arithmetic and boolean expressions.
+
+- Constant Propagation replaces variables with known constant values whenever possible.
+
+- Constant Folding evaluates constant expressions at compile time and applies basic algebraic identities to simplify expressions.
+
+Constant propagation relies on Reaching Definitions Analysis to determine whether all definitions of a variable reaching a given program point agree on the same known constant value.
+
+The optimization proceeds as follows:
+
+1) Compute the reaching definitions for the CFG. 
+2) Iteratively propagate known constant values through the CFG until a fixpoint is reached. 
+3) Rewrite the CFG by substituting known constants and folding arithmetic and boolean expressions.
+
+Boolean expressions are simplified as well, including constant comparisons, negations and conjunctions.
+
+Arithmetic operations that would overflow the i64 range are left unevaluated.
+
+#### Dead Store Elimination
+
+Dead Store Elimination (DSE) removes assignments whose computed values are never used.
+
+This optimization relies on Live Variables Analysis to determine whether the value assigned to a variable may be needed in the future.
+
+An assignment (`x := e`) can be eliminated if `x` is not live immediately after the assignment.
+
+The implementation processes each basic block by scanning its statements in reverse execution order, starting from its $Live_{out}$ set.
+
+- If the assigned variable is live, the assignment is preserved and the variables used in its expression are added to the live set.
+
+- Otherwise, the assignment is replaced with `Skip`.
+
+Conditions are always preserved, and their variables are added to the live set.
+
+The optimization is repeated until no further assignments can be eliminated. This is necessary because removing an assignment may make other assignments dead.
+
+Assignments are replaced with `Skip` rather than removing their basic blocks or statements, preserving the CFG structure.
+
+### LLVM Code Generation
+
+MiniImp includes an LLVM backend implemented using Inkwell, a Rust wrapper for the LLVM API. The backend translates the optimized control-flow graph (CFG) into LLVM Intermediate Representation (IR), which is then used to generate native code.
+
+#### CFG Translation
+
+The code generator translates each MiniImp CFG block into exactly one LLVM basic block. The generated LLVM function has the signature `i64 func(i64)`, taking the program's input as an integer parameter and returning its output.
+
+The translation handles the following MiniImp constructs:
+
+- **Arithmetic expressions**: integer constants, variable reads, addition, subtraction and multiplication.
+- **Boolean expressions**: boolean constants, negation, conjunction and signed integer comparisons.
+- **Assignments**: the result of an arithmetic expression is stored in the corresponding variable.
+- **Control flow**: conditional and unconditional branches are generated according to the CFG successors.
+- **Program termination**: the output variable is loaded and returned.
+
+Each LLVM basic block is named `bb{i}`, where `i` is the corresponding CFG block ID.
+
+#### Basic Block Granularity
+
+The backend supports both minimal and maximal CFG representations, since each CFG block is translated into exactly one LLVM basic block.
+
+- **Minimal CFGs** produce a larger number of LLVM basic blocks and unconditional branches.
+- **Maximal CFGs** generally produce more compact and readable LLVM IR.
+
+Both representations preserve the program's semantics. The choice of granularity affects the structure of the generated IR, but not the program's behavior.
+
+#### Stack-to-SSA Conversion
+
+The code generator follows the stack-to-SSA approach, delegating SSA construction to LLVM rather than implementing it manually.
+
+Initially, each MiniImp variable is allocated using `alloca i64` in the function's entry block. The input parameter is stored in the corresponding input variable, while subsequent variable accesses are translated as follows:
+
+- **Variable reads** generate load instructions.
+- **Assignments** generate store instructions.
+
+After generating the initial IR, the backend runs LLVM's `mem2reg` optimization pass. This pass promotes eligible memory allocations to SSA values, replacing memory operations with direct value definitions and inserting the necessary phi nodes where definitions from different control-flow paths meet.
+
+This approach avoids implementing SSA construction manually, including dominance frontier computation and explicit phi node insertion.
+
+The `mem2reg` pass does not merge basic blocks.
+
+#### Verification and Optimizations
+
+After translating the CFG, the backend verifies the generated LLVM module using LLVM's module verifier. This checks the structural validity of the generated IR.
+
+The backend then applies `mem2reg` as a mandatory pass and can optionally execute additional LLVM optimization passes.
+
+Finally, the resulting LLVM IR is written to a `.ll` file and passed to the native compilation and linking stages to produce an executable.
 
 
 
@@ -242,6 +613,23 @@ It also provides two type-checking approaches: a basic type checker and a Hindle
 <Not> ::= ~
 ```
 
+### MiniFun Parser Implementation
+
+MiniFun also uses Pest to recognize source programs according to a PEG grammar defined in `minifun/src/parser/grammar.pest`.
+
+The parser implements a recursive AST construction process, translating Pest's parse tree into the corresponding Term and Type representations.
+
+The implementation handles:
+
+- **Expression precedence**: correctly parses function applications, unary negation, multiplication, addition, subtraction, comparisons and logical conjunction.
+- **Basic expressions**: integer and boolean literals, variables and parenthesized expressions.
+- **Control-flow expressions**: conditional expressions using if-then-else.
+- **Functions**: lambda abstractions, function applications and recursive function definitions.
+- **Variable bindings**: let and letfun expressions.
+- **Type annotations**: supports optional parameter type annotations in lambda abstractions and recursive function definitions.
+
+The parse_term function serves as the main entry point, converting a source string into a Term AST or returning None if parsing fails.
+
 ### MiniFun Operational Semantics
 
 MiniFun uses a big-step operational semantics to describe the evaluation of expressions.
@@ -254,7 +642,7 @@ means that term $t$, evaluated in environment $\rho$, produces value $t'$.
 
 The environment maps identifiers to values. The notation $\rho[x \mapsto v]$ denotes the environment obtained by associating value $v$ with variable $x$.
 
-#### Arithmetich and Boolean Expression
+#### Arithmetic and Boolean Expressions
 
 $$
 \frac{}{\rho \vdash n \longrightarrow n}
@@ -667,6 +1055,23 @@ S_5S_4\tau_3,\ S_5S_4S_3S_2S_1
 }
 $$
 
+###### Fun Expression
+
+The Fun rule infers the type of a lambda abstraction. A fresh type variable is assigned to the function parameter, and the body is typechecked in an extended context containing this binding. The resulting function type is an arrow from the inferred parameter type to the inferred body type, with the substitution applied to the parameter type.
+
+$$
+\frac{
+\tau\ \text{fresh}
+\qquad
+\Gamma[x \mapsto \tau] \vdash t : \tau', S
+}{
+\Gamma \vdash
+\text{fun }x\text{ => }t
+:
+S\tau \to \tau',\ S
+}
+$$
+
 ###### Let Expression
 
 The Let rule introduces let-polymorphism. After inferring the type of the bound expression, its type is generalized with respect to the updated context. The resulting type scheme can be instantiated independently at each occurrence of the variable.
@@ -724,3 +1129,21 @@ The implementation is based on the following components:
 - **Recursive functions**: function and parameter types are initially represented by fresh monomorphic variables. Once the function body has been checked, its inferred type is generalized before checking the enclosing expression.
 
 Unlike the Basic Typechecker, the Hindley–Milner implementation rejects explicit type annotations, relying entirely on type inference.
+
+# Testing
+
+The project includes several levels of testing to verify the correctness of its components and the overall compiler behavior.
+
+- **In-file tests**: Most source files contain unit tests defined alongside the code they test. These tests cover individual functions and components.
+- **Integration tests**: Some modules provide additional tests in dedicated tests/ directories, allowing different components to be tested together.
+- **Example programs**: The examples/ directories contain sample programs that can be executed to experiment with the languages and verify the behavior of the interpreters and compilers.
+
+## Running tests
+
+To run all unit and integration tests across the workspace, execute:
+
+```bash
+cargo test --workspace
+```
+
+To build and run the example programs, refer to the instructions provided in the corresponding compiler sections.
