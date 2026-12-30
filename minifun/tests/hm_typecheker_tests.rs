@@ -1,5 +1,5 @@
 use minifun::ast::{Term, BinOp};
-use minifun::typing::types::{Type, TypeSchema};
+use minifun::typing::types::{Type};
 use minifun::typing::errors::{TypecheckError, TypeError, AnnotationError, OperandPosition};
 use minifun::typing::HmTypeChecker;
 use minifun::typing::Typechecker;
@@ -250,11 +250,22 @@ fn letfun_with_annotation_is_rejected() {
 }
 
 #[test]
-fn letfun_is_generalized_for_in_term() {
-    let body = var("x");
-    let in_term = iff(app(var("f"), Term::True), app(var("f"), num(1)), app(var("f"), num(2)));
-    let term = letfun_unannotated("f", "x", body, in_term);
-    assert_eq!(tc(&term), Ok(t_int()));
+fn letfun_is_not_generalized_for_in_term() {
+    // letfun f x = x in if (f true) then (f 1) else (f 2)   -> error
+    // The LetFun rule binds 'f' without generalization
+    let in_term = iff(
+        app(var("f"), Term::True),
+        app(var("f"), num(1)),
+        app(var("f"), num(2)),
+    );
+    let term = letfun_unannotated("f", "x", var("x"), in_term);
+    assert_eq!(
+        tc(&term),
+        Err(TypecheckError::Type(TypeError::ArgTypeMismatch {
+            expected: t_bool(),
+            actual: t_int(),
+        }))
+    );
 }
 
 #[test]
@@ -289,6 +300,73 @@ fn occurs_check_fails_on_self_application() {
         tc(&term),
         Err(TypecheckError::Type(TypeError::InfiniteType { .. }))
     ));
+}
+
+// Scope: shadowing and visibility
+
+#[test]
+fn inner_let_shadows_outer_with_different_type() {
+    let t = let_("x", num(1), let_("x", Term::True, var("x")));
+    assert_eq!(tc(&t), Ok(t_bool()));
+}
+
+#[test]
+fn inner_let_does_not_leak_outside() {
+    // (let y = 1 in y) + y
+    let t = bin(BinOp::Add, let_("y", num(1), var("y")), var("y"));
+    assert_eq!(
+        tc(&t),
+        Err(TypecheckError::Type(TypeError::UndefinedVariable("y".to_string())))
+    );
+}
+
+#[test]
+fn letfun_param_does_not_override_outer_binding() {
+    // let x = true in letfun f x = x + 1 in not x
+    let f = letfun_unannotated("f", "x", bin(BinOp::Add, var("x"), num(1)), not_(var("x")));
+    assert_eq!(tc(&let_("x", Term::True, f)), Ok(t_bool()));
+}
+
+#[test]
+fn letfun_param_shadows_function_name() {
+    // letfun f f = f + 1 in f 1
+    let t = letfun_unannotated("f", "f", bin(BinOp::Add, var("f"), num(1)), app(var("f"), num(1)));
+    assert_eq!(tc(&t), Ok(t_int()));
+}
+
+// apply: the constraints are propagated to the context
+
+#[test]
+fn constraint_on_parameter_is_propagated() {
+    // fun x => let a = x + 1 in not x
+    let body = let_("a", bin(BinOp::Add, var("x"), num(1)), not_(var("x")));
+    assert_eq!(
+        tc(&fun_unannotated("x", body)),
+        Err(TypecheckError::Type(TypeError::InvalidNotOperand { actual: t_int() }))
+    );
+}
+
+// free_vars: variables in the outermost scope
+
+#[test]
+fn outer_scope_vars_are_not_generalized() {
+    // fun x => let z = 1 in let y = x in if (not y) then y + 1 else 0
+    let inner = let_("y", var("x"),
+                     iff(not_(var("y")), bin(BinOp::Add, var("y"), num(1)), num(0)));
+    let t = fun_unannotated("x", let_("z", num(1), inner));
+    assert!(tc(&t).is_err());
+}
+
+#[test]
+fn partial_generalization_keeps_captured_var() {
+    // fun x => let k = fun y => x in let a = k 1 in k true
+    // 'y' è polimorfo, il tipo di 'x' no
+    let uses = let_("a", app(var("k"), num(1)), app(var("k"), Term::True));
+    let body = let_("k", fun_unannotated("y", var("x")), uses);
+    match tc(&fun_unannotated("x", body)) {
+        Ok(Type::Arrow(param, ret)) => assert_eq!(param, ret),
+        other => panic!("expected Arrow(a, a), got {other:?}"),
+    }
 }
 
 

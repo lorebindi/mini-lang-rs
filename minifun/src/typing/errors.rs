@@ -23,6 +23,48 @@ pub enum TypecheckError {
     Unification(UnifyError),
 }
 
+impl From<TypeError> for TypecheckError {
+    fn from(err: TypeError) -> Self {
+        TypecheckError::Type(err)
+    }
+}
+
+impl From<AnnotationError> for TypecheckError {
+    fn from(err: AnnotationError) -> Self {
+        TypecheckError::Annotation(err)
+    }
+}
+
+impl From<UnifyError> for TypecheckError {
+    fn from(err: UnifyError) -> Self {
+        match err {
+            UnifyError::OccursCheck { var, ty } => {
+                TypecheckError::Type(TypeError::InfiniteType { var, ty })
+            }
+            other => TypecheckError::Unification(other),
+        }
+    }
+}
+
+impl fmt::Display for TypecheckError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            TypecheckError::Type(e) => write!(f, "{e}"),
+            TypecheckError::Annotation(e) => write!(f, "{e}"),
+            TypecheckError::Unification(e) => write!(f, "{e}"),
+        }
+    }
+}
+
+impl std::error::Error for TypecheckError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            TypecheckError::Type(e) => Some(e),
+            TypecheckError::Annotation(e) => Some(e),
+            TypecheckError::Unification(e) => Some(e),
+        }
+    }
+}
 /// --------------------------------- Type Errors ---------------------------------
 
 #[derive(Debug, Clone, PartialEq, Eq)]

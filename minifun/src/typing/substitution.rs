@@ -50,7 +50,18 @@ impl Substitution {
 
     /// Applies the current substitution to a monotype, transitively resolving all type variables.
     pub fn apply_to_type(&self, ty: &Type) -> Type {
-        self.apply_to_type_excluding(ty, &HashSet::new())
+        //self.apply_to_type_quantified(ty, &HashSet::new())
+        match ty {
+            Type::Int => Type::Int,
+            Type::Bool => Type::Bool,
+            Type::Arrow(t1, t2) => {
+                Type::Arrow(Box::new(self.apply_to_type(t1)), Box::new(self.apply_to_type(t2)))
+            }
+            Type::Var(var_id) => match self.mapping.get(var_id) {
+                Some(curr_ty) => self.apply_to_type(curr_ty),
+                None => ty.clone(),
+            },
+        }
     }
 
     /// Recursively applies the substitution to a type, skipping any universally quantified

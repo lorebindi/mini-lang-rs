@@ -1,12 +1,14 @@
-/// This files defines the types used by MiniFun, distinguishing between monotypes and polytypes.
-///
-/// - 'Type' (Monotype): Quantifier-free types, including primitives ('int', 'bool'),
-///   type variables, and function arrows ('t1 -> t2').
-/// - 'TypeSchema' (Polytype)**: Rank-1 polymorphic types of the form '\forall α_1... \forall α_n. \tau',
-///   with universal quantifiers restricted to the top level.
-///
-/// Provides fundamental operations: generalization ('generalize'),
-/// instantiation ('inst'), and free variable extraction ('free_vars').
+//! This module defines the type representations and operations used by
+//! MiniFun's typecheckers.
+//!
+//! - 'Type': Represents monotypes, including primitive types ('int', 'bool')
+//!   and function types. It is used by both typecheckers, while type variables
+//!   ('Var') are used exclusively by 'HmTypeChecker'.
+//! - 'TypeSchema': Rank-1 polymorphic types of the form types using universally
+//!   quantified type variables. It is used exclusively by 'HmTypeChecker'.
+//!
+//! Provides fundamental operations: generalization ('generalize'),
+//! instantiation ('inst'), and free variable extraction ('free_vars').
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
@@ -21,7 +23,7 @@ pub enum Type{
     Int,
     Bool,
     Arrow(Box<Type>, Box<Type>), // t -> t'
-    Var(TypeVar), // type variables identified by numbers
+    Var(TypeVar), // type variables identified by numbers. Used exclusively by 'HmTypeChecker'.
 }
 
 impl Type{
@@ -89,7 +91,7 @@ impl Type{
                 // apply s1 to out1 and out2 then unify
                 let s2 = s1.apply_to_type(out1).unify(&s1.apply_to_type(out2))?;
                 // unification of the substitution
-                Ok(s1.compose(&s2))
+                Ok(s2.compose(&s1))
             }
             _ => Err(UnifyError::Mismatch { expected: self.clone(), actual: other.clone() }),
         }
