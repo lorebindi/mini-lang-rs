@@ -155,7 +155,7 @@ pub fn reaching_def_analysis (prog: &Prog, cf_graph: &CfGraph) -> ReachingDefs {
 mod tests {
     use super::*;
     use crate::ast::*;
-    use crate::cf_graph::{BasicBlock, BasicStmt, BlockId, CfGraph};
+    use crate::cf_graph::{BasicStmt, BlockId, CfGraph};
     use crate::test_utils::*;
 
     // ---------- local helpers ----------

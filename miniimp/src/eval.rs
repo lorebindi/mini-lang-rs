@@ -60,7 +60,7 @@ pub fn eval_stmt(stmt: &Cmd, env: &mut Environment)  {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ast::{ArithExpr, BoolExpr, Cmd};
+    use crate::ast::{BoolExpr, Cmd};
     use crate::test_utils::*;
 
     // ---------- Arithmetic evaluation ----------
@@ -94,8 +94,6 @@ mod tests {
 
     #[test]
     fn eval_arith_nested_expressions() {
-        let env = Environment::new();
-
         // (x + 2) * (y - 1), with x = 3 and y = 5.
         let mut env = Environment::new();
         env.update("x".to_string(), 3);
