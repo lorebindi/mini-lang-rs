@@ -480,6 +480,168 @@ fn test_complex_program() {
 }
 
 #[test]
+fn test_nested_while_with_brackets_and_sequences() {
+    assert_ast(
+        "def main with input x output a as
+            while x < 10 do
+                (
+                    a := a + 1;
+                    while x < 5 do
+                        (
+                            x := x + 1;
+                            a := a + 2
+                        );
+                    x := x + 1
+                )",
+        Cmd::While(
+            BoolExpr::Lt(
+                Box::new(ArithExpr::Var("x".to_string())),
+                Box::new(ArithExpr::Num(10)),
+            ),
+            Box::new(Cmd::Bracket(Box::new(Cmd::Seq(
+                Box::new(Cmd::Seq(
+                    Box::new(Cmd::Assign(
+                        "a".to_string(),
+                        ArithExpr::Add(
+                            Box::new(ArithExpr::Var("a".to_string())),
+                            Box::new(ArithExpr::Num(1)),
+                        ),
+                    )),
+                    Box::new(Cmd::While(
+                        BoolExpr::Lt(
+                            Box::new(ArithExpr::Var("x".to_string())),
+                            Box::new(ArithExpr::Num(5)),
+                        ),
+                        Box::new(Cmd::Bracket(Box::new(Cmd::Seq(
+                            Box::new(Cmd::Assign(
+                                "x".to_string(),
+                                ArithExpr::Add(
+                                    Box::new(ArithExpr::Var("x".to_string())),
+                                    Box::new(ArithExpr::Num(1)),
+                                ),
+                            )),
+                            Box::new(Cmd::Assign(
+                                "a".to_string(),
+                                ArithExpr::Add(
+                                    Box::new(ArithExpr::Var("a".to_string())),
+                                    Box::new(ArithExpr::Num(2)),
+                                ),
+                            )),
+                        )))),
+                    )),
+                )),
+                Box::new(Cmd::Assign(
+                    "x".to_string(),
+                    ArithExpr::Add(
+                        Box::new(ArithExpr::Var("x".to_string())),
+                        Box::new(ArithExpr::Num(1)),
+                    ),
+                )),
+            )))),
+        ),
+    );
+}
+
+#[test]
+fn test_nested_while_with_if_else_and_brackets() {
+    assert_ast(
+        "def main with input x output a as
+            while x < 10 do
+                (
+                    a := a + 1;
+                    while x < 5 do
+                        (
+                            if x < 3 then
+                                a := a + 2
+                            else
+                                a := a + 3;
+                            x := x + 1
+                        );
+                    if a < 10 then
+                        a := a + 1
+                    else
+                        skip;
+                    x := x + 1
+                )",
+        Cmd::While(
+            BoolExpr::Lt(
+                Box::new(ArithExpr::Var("x".to_string())),
+                Box::new(ArithExpr::Num(10)),
+            ),
+            Box::new(Cmd::Bracket(Box::new(Cmd::Seq(
+                Box::new(Cmd::Seq(
+                    Box::new(Cmd::Seq(
+                        Box::new(Cmd::Assign(
+                            "a".to_string(),
+                            ArithExpr::Add(
+                                Box::new(ArithExpr::Var("a".to_string())),
+                                Box::new(ArithExpr::Num(1)),
+                            ),
+                        )),
+                        Box::new(Cmd::While(
+                            BoolExpr::Lt(
+                                Box::new(ArithExpr::Var("x".to_string())),
+                                Box::new(ArithExpr::Num(5)),
+                            ),
+                            Box::new(Cmd::Bracket(Box::new(Cmd::Seq(
+                                Box::new(Cmd::If(
+                                    BoolExpr::Lt(
+                                        Box::new(ArithExpr::Var("x".to_string())),
+                                        Box::new(ArithExpr::Num(3)),
+                                    ),
+                                    Box::new(Cmd::Assign(
+                                        "a".to_string(),
+                                        ArithExpr::Add(
+                                            Box::new(ArithExpr::Var("a".to_string())),
+                                            Box::new(ArithExpr::Num(2)),
+                                        ),
+                                    )),
+                                    Box::new(Cmd::Assign(
+                                        "a".to_string(),
+                                        ArithExpr::Add(
+                                            Box::new(ArithExpr::Var("a".to_string())),
+                                            Box::new(ArithExpr::Num(3)),
+                                        ),
+                                    )),
+                                )),
+                                Box::new(Cmd::Assign(
+                                    "x".to_string(),
+                                    ArithExpr::Add(
+                                        Box::new(ArithExpr::Var("x".to_string())),
+                                        Box::new(ArithExpr::Num(1)),
+                                    ),
+                                )),
+                            )))),
+                        )),
+                    )),
+                    Box::new(Cmd::If(
+                        BoolExpr::Lt(
+                            Box::new(ArithExpr::Var("a".to_string())),
+                            Box::new(ArithExpr::Num(10)),
+                        ),
+                        Box::new(Cmd::Assign(
+                            "a".to_string(),
+                            ArithExpr::Add(
+                                Box::new(ArithExpr::Var("a".to_string())),
+                                Box::new(ArithExpr::Num(1)),
+                            ),
+                        )),
+                        Box::new(Cmd::Skip),
+                    )),
+                )),
+                Box::new(Cmd::Assign(
+                    "x".to_string(),
+                    ArithExpr::Add(
+                        Box::new(ArithExpr::Var("x".to_string())),
+                        Box::new(ArithExpr::Num(1)),
+                    ),
+                )),
+            )))),
+        ),
+    );
+}
+
+#[test]
 fn test_keyword_prefix_in_bool_context() {
     // "truevalue" MUST not interfere with the if condition
     assert_ast(
