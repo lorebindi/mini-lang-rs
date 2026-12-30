@@ -7,9 +7,9 @@
 //!
 //! Dead assignments are replaced with 'Skip', preserving the CFG structure.
 
-use crate::ast::Prog;
+use crate::ast::{Prog, collect_arith_vars, collect_bool_vars};
 use crate::cf_graph::{BasicStmt, BlockId, CfGraph};
-use crate::dataflow::{BlockFacts, collect_arith_vars, collect_bool_vars};
+use crate::dataflow::{BlockFacts};
 use crate::dataflow::live_variables::live_variables_analysis;
 
 /// Eliminates dead assignments using the results of Live Variables analysis.

@@ -5,8 +5,8 @@
 //! a fixpoint is reached.
 
 use std::collections::HashSet;
-use crate::dataflow::{BlockFacts, collect_arith_vars, collect_bool_vars, fixpoint};
-use crate::ast::{Prog};
+use crate::dataflow::{BlockFacts, fixpoint};
+use crate::ast::{Prog, collect_arith_vars, collect_bool_vars};
 use crate::cf_graph::{CfGraph, BasicBlock, BasicStmt, BlockId};
 
 /// Local use-before-definition and assignment summary for a single basic block.

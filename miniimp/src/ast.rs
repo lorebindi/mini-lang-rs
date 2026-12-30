@@ -11,6 +11,8 @@
 //! - 'Prog': Top-level program representation capturing input/output variable declarations
 //!   alongside the root command body.
 
+use std::collections::HashSet;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ArithExpr {
     Num(i64),
@@ -43,4 +45,36 @@ pub struct Prog {
     pub input: String,
     pub output: String,
     pub body: Cmd,
+}
+
+// ast variables collection
+
+/// Returns the variables that appear in a boolean expression.
+pub fn collect_bool_vars (bool_expr: &BoolExpr, out: &mut HashSet<String>) {
+    match bool_expr {
+        BoolExpr::True | BoolExpr::False => {}
+        BoolExpr::Not(inner) => collect_bool_vars(inner, out),
+        BoolExpr::And(lhs, rhs) => {
+            collect_bool_vars(lhs, out);
+            collect_bool_vars(rhs, out);
+        }
+        BoolExpr::Lt(e1, e2) => {
+            collect_arith_vars(e1, out);
+            collect_arith_vars(e2, out);
+        }
+    }
+}
+
+/// Returns the variables that appear in an arithmetic expression.
+pub fn collect_arith_vars (arith_expr: &ArithExpr, out: &mut HashSet<String>) {
+    match arith_expr {
+        ArithExpr::Num(_) => {}
+        ArithExpr::Var(x) => {
+            out.insert(x.clone());
+        }
+        ArithExpr::Add(e1, e2) | ArithExpr::Sub(e1, e2) | ArithExpr::Mul(e1, e2) => {
+            collect_arith_vars(e1, out);
+            collect_arith_vars(e2, out)
+        },
+    }
 }

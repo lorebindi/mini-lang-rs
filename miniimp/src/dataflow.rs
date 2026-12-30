@@ -1,11 +1,10 @@
 //! This module provides shared data structures and helper functions for
 //! data-flow analyses.
 //!
-//! It defines `BlockFacts` to store the incoming and outgoing facts of each
+//! It defines 'BlockFacts' to store the incoming and outgoing facts of each
 //! basic block, utilities to collect variables from expressions, and a
 //! generic fixpoint algorithm used by the individual analyses.
 
-use crate::ast::{ArithExpr, BoolExpr};
 use std::collections::HashSet;
 use std::hash::Hash;
 use crate::cf_graph::BlockId;
@@ -28,36 +27,6 @@ impl<T> BlockFacts<T> {
             input: HashSet::new(),
             output: HashSet::new(),
         }
-    }
-}
-
-/// Returns the variables that appear in a boolean expression.
-pub fn collect_bool_vars (bool_expr: &BoolExpr, out: &mut HashSet<String>) {
-    match bool_expr {
-        BoolExpr::True | BoolExpr::False => {}
-        BoolExpr::Not(inner) => collect_bool_vars(inner, out),
-        BoolExpr::And(lhs, rhs) => {
-            collect_bool_vars(lhs, out);
-            collect_bool_vars(rhs, out);
-        }
-        BoolExpr::Lt(e1, e2) => {
-            collect_arith_vars(e1, out);
-            collect_arith_vars(e2, out);
-        }
-    }
-}
-
-/// Returns the variables that appear in an arithmetic expression.
-pub fn collect_arith_vars (arith_expr: &ArithExpr, out: &mut HashSet<String>) {
-    match arith_expr {
-        ArithExpr::Num(_) => {}
-        ArithExpr::Var(x) => {
-            out.insert(x.clone());
-        }
-        ArithExpr::Add(e1, e2) | ArithExpr::Sub(e1, e2) | ArithExpr::Mul(e1, e2) => {
-            collect_arith_vars(e1, out);
-            collect_arith_vars(e2, out)
-        },
     }
 }
 

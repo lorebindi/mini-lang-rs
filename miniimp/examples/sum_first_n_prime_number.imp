@@ -1,0 +1,31 @@
+// computes the sum of the first n prime number
+def main with input n output result as
+    result := 0;
+    candidate := 2;
+    count := 0;
+    while count < n do
+        (
+            divisor := 2;
+            is_prime := 1;
+            while divisor < candidate do
+                (
+                    remainder := candidate;
+                    while not (remainder < divisor) do
+                        remainder := remainder - divisor;
+
+                    if remainder < 1 then
+                        is_prime := 0
+                    else
+                        skip;
+
+                    divisor := divisor + 1
+                );
+            if is_prime < 1 then
+                skip
+            else
+                (
+                    result := result + candidate;
+                    count := count + 1
+                );
+            candidate := candidate + 1
+        )

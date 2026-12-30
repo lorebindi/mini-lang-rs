@@ -1,5 +1,9 @@
 pub mod ast;
 pub mod parser;
-mod enviroment;
+pub mod enviroment;
 pub mod cf_graph;
-mod eval;
+pub mod dataflow;
+pub mod optimizations;
+pub mod eval;
+pub mod codegen;
+pub mod test_utils;

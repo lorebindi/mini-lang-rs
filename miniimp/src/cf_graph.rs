@@ -3,7 +3,8 @@
 //! This module models programs as directed graphs of basic blocks according to the formal
 //! definition (N, next, i, f, code).
 
-use crate::ast::{BoolExpr, ArithExpr, Cmd};
+use std::collections::{BTreeSet, HashSet};
+use crate::ast::{BoolExpr, ArithExpr, Cmd, collect_arith_vars, collect_bool_vars};
 
 /// Unique strongly-typed identifier for a 'BasicBlock' in a 'CfGraph'.
 /// Wraps a 0-based 'usize' indexing into the contiguous storage vectors of the parent graph.
@@ -262,6 +263,33 @@ impl CfGraph {
         out.exit = new_id[self.exit.0].unwrap();
         out
     }
+
+    /// Collects all variables appearing in the CFG, including assigned variables
+    /// and variables used in arithmetic and boolean expressions.
+    /// Returns them as a sorted set to ensure deterministic ordering.
+    pub fn collect_variables(&self) -> BTreeSet<String> {
+        let mut variable_set: HashSet<String> = HashSet::new();
+        for i in 0..self.num_blocks() {
+            let block_id = BlockId(i);
+            for stmt in self.block(block_id).stmts.iter() {
+                match stmt {
+                    BasicStmt::Assign(var, arith_expr) => {
+                        // insert 'var'
+                        variable_set.insert(var.to_string());
+                        // insert variables that appear in 'arith_expr'
+                        collect_arith_vars(arith_expr, &mut variable_set);
+                    }
+                    BasicStmt::Condition(bool_expr) => {
+                        // insert variables that appear in 'arith_expr'
+                        collect_bool_vars(bool_expr, &mut variable_set);
+                    }
+                    BasicStmt::Skip => {}
+                }
+            }
+        }
+        variable_set.into_iter().collect()
+    }
+
 }
 
 
@@ -660,6 +688,94 @@ mod tests {
         assert_eq!(maximal.block(after).stmts.len(), 2);
         assert!(matches!(maximal.block(after).stmts[0], BasicStmt::Skip));
         assert!(matches!(maximal.block(after).stmts[1], BasicStmt::Assign(ref n, _) if n == "z"));
+    }
+
+    // x := 1; if true then y := 2 else z := 3
+    // The guard must be merged with the preceding assignment: the condition
+    // block has a unique predecessor, which has a unique successor.
+    #[test]
+    fn maximal_merges_if_guard_with_previous_assign() {
+        let cmd = Cmd::Seq(
+            Box::new(Cmd::Assign("x".to_string(), ArithExpr::Num(1))),
+            Box::new(Cmd::If(
+                BoolExpr::True,
+                Box::new(Cmd::Assign("y".to_string(), ArithExpr::Num(2))),
+                Box::new(Cmd::Assign("z".to_string(), ArithExpr::Num(3))),
+            )),
+        );
+        let maximal = CfGraph::from_ast_minimal(&cmd).to_maximal_blocks();
+
+        assert!(maximal.is_maximal());
+        assert_eq!(maximal.num_blocks(), 5); // entry, [x, guard], then, else, join
+
+        let head = maximal.successors(maximal.entry())[0];
+        assert!(matches!(
+            maximal.block(head).stmts.as_slice(),
+            [BasicStmt::Assign(n, _), BasicStmt::Condition(_)] if n == "x"
+        ));
+
+        let succ_head = maximal.successors(head);
+        assert_eq!(succ_head.len(), 2);
+        let (then_b, else_b) = (succ_head[0], succ_head[1]);
+
+        assert!(matches!(
+            maximal.block(then_b).stmts.as_slice(),
+            [BasicStmt::Assign(n, _)] if n == "y"
+        ));
+        assert!(matches!(
+            maximal.block(else_b).stmts.as_slice(),
+            [BasicStmt::Assign(n, _)] if n == "z"
+        ));
+
+        // both branches converge on the join, which is the exit
+        assert_eq!(maximal.successors(then_b), &[maximal.exit()]);
+        assert_eq!(maximal.successors(else_b), &[maximal.exit()]);
+        assert_eq!(maximal.predecessors(maximal.exit()).len(), 2);
+    }
+
+    // x := 1; while true do y := 2
+    // The guard must NOT be merged with the preceding assignment: the condition
+    // block has two predecessors (the assignment and the back-edge).
+    #[test]
+    fn maximal_keeps_while_guard_separate_from_previous_assign() {
+        let cmd = Cmd::Seq(
+            Box::new(Cmd::Assign("x".to_string(), ArithExpr::Num(1))),
+            Box::new(Cmd::While(
+                BoolExpr::True,
+                Box::new(Cmd::Assign("y".to_string(), ArithExpr::Num(2))),
+            )),
+        );
+        let maximal = CfGraph::from_ast_minimal(&cmd).to_maximal_blocks();
+
+        assert!(maximal.is_maximal());
+        assert_eq!(maximal.num_blocks(), 5); // entry, x, guard, body, join
+
+        // the assignment stays alone in its block
+        let init = maximal.successors(maximal.entry())[0];
+        assert!(matches!(
+            maximal.block(init).stmts.as_slice(),
+            [BasicStmt::Assign(n, _)] if n == "x"
+        ));
+        assert_eq!(maximal.successors(init).len(), 1);
+
+        // the guard has its own block, reached from x and from the back-edge
+        let cond = maximal.successors(init)[0];
+        assert!(matches!(
+            maximal.block(cond).stmts.as_slice(),
+            [BasicStmt::Condition(_)]
+        ));
+        assert_eq!(maximal.predecessors(cond).len(), 2);
+
+        let succ_cond = maximal.successors(cond);
+        assert_eq!(succ_cond.len(), 2);
+        let (body, join) = (succ_cond[0], succ_cond[1]);
+
+        assert!(matches!(
+            maximal.block(body).stmts.as_slice(),
+            [BasicStmt::Assign(n, _)] if n == "y"
+        ));
+        assert_eq!(maximal.successors(body), &[cond]); // back-edge
+        assert_eq!(join, maximal.exit());
     }
 
 

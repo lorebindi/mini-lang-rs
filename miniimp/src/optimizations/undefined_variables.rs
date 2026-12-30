@@ -8,9 +8,8 @@
 
 use std::collections::HashSet;
 use std::fmt;
-use crate::ast::Prog;
+use crate::ast::{Prog, collect_arith_vars, collect_bool_vars};
 use crate::cf_graph::{BasicStmt, BlockId, CfGraph};
-use crate::dataflow::{collect_arith_vars, collect_bool_vars};
 use crate::dataflow::defined_variables::defined_variable_analysis;
 
 /// Compile-time error: variables that may be undefined, in alphabetical order.
