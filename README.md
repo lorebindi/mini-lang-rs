@@ -1,9 +1,9 @@
 # mini-lang-rs
-A Rust project implementing two compilers for small programming languages, **MiniImp** and **MiniFun**.
+A Rust project implementing two small programming languages, **MiniImp** and **MiniFun**, each with its own interpreter and language-processing pipeline.
 
-Each compiler provides the language-specific parsing and processing pipeline, covering concepts such as operational semantics, control-flow analysis, type checking and type inference.
+**MiniImp** supports both interpretation and compilation to native code through LLVM, while **MiniFun** is implemented as an interpreter with support for basic type checking and Hindley–Milner type inference.
 
-The project is organized as a Cargo workspace containing two independent crates, one for each compiler.
+The project is organized as a Cargo workspace containing two independent crates, one for each language.
 
 ## Table of Contents
 
