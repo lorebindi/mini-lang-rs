@@ -6,7 +6,6 @@
 //! - Rejection of explicit type annotations to enforce pure type inference.
 
 use std::collections::HashSet;
-use std::rc::Rc;
 use crate::ast::*;
 use crate::typing::{TypeVar, Typechecker};
 use crate::scope::*;

@@ -276,7 +276,7 @@ pub fn parse_term(input: &str) -> Option<Term> {
             Some(build_expr(expr_pair))
         }
         Err(e) => {
-            println!("Errore di parsing: {}", e);
+            println!("Parsing error: {}", e);
             None
         }
     }

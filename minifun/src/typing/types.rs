@@ -118,8 +118,8 @@ impl Type{
 impl fmt::Display for Type {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Type::Int => write!(f, "int"),
-            Type::Bool => write!(f, "bool"),
+            Type::Int => write!(f, "Int"),
+            Type::Bool => write!(f, "Bool"),
             Type::Arrow(arg, ret) => {
                 // If the argument is itself a function, parentheses are needed
                 // because -> is right-associative: (a -> b) -> c

@@ -18,12 +18,17 @@ pub struct BasicTypechecker;
 
 impl Typechecker for BasicTypechecker {
     fn typecheck(&mut self, term: &Term) -> Result<Type, TypecheckError> {
-        let initial_context = Context::new();
+        let initial_context: Context = Context::new();
         self.typecheck_term(term, &initial_context)
     }
 }
 
 impl BasicTypechecker {
+
+    /// Creates a new instance of the basic typechecker.
+    pub fn new() -> Self {
+        Self
+    }
 
     fn typecheck_term(&mut self, input: &Term, context: &Context) -> Result<Type, TypecheckError> {
         match input {
@@ -40,10 +45,10 @@ impl BasicTypechecker {
             // Bindings and functions
             Term::Let(var, expr, in_term) => self.let_typecheck(var, expr, in_term, context),
             Term::Fun(param, Some(param_typ), body) => self.fun_typecheck(param, param_typ, body, context),
-            Term::Fun(param, None, body) => Err(TypecheckError::Annotation(AnnotationError::Missing {param: param.clone()})),
+            Term::Fun(param, None, _body) => Err(TypecheckError::Annotation(AnnotationError::Missing {param: param.clone()})),
             Term::App(function, argument) => self.app_typecheck(function, argument, context),
             Term::LetFun(fun_name, param, Some(fun_type), body, in_term) => self.letfun_typecheck(fun_name, param, fun_type, body, in_term, context),
-            Term::LetFun(fun_name, param, None, body, in_term) => Err(TypecheckError::Annotation(AnnotationError::Missing {param: fun_name.clone()})),
+            Term::LetFun(fun_name, _param, None, _body, _in_term) => Err(TypecheckError::Annotation(AnnotationError::Missing {param: fun_name.clone()})),
         }
     }
 
@@ -187,7 +192,6 @@ impl BasicTypechecker {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ast::*;
     use crate::typing::errors::TypeError;
 
     // Local builders
@@ -197,6 +201,18 @@ mod tests {
     fn var(s: &str) -> Term { Term::Var(s.to_string()) }
     fn app(f: Term, a: Term) -> Term { Term::App(Box::new(f), Box::new(a)) }
     fn fun(p: &str, t: Type, b: Term) -> Term { Term::Fun(p.to_string(), Some(t), Box::new(b)) }
+    fn let_(x: &str, e: Term, body: Term) -> Term {
+        Term::Let(x.to_string(), Box::new(e), Box::new(body))
+    }
+    fn letfun(f: &str, p: &str, t: Type, body: Term, in_term: Term) -> Term {
+        Term::LetFun(f.to_string(), p.to_string(), Some(t), Box::new(body), Box::new(in_term))
+    }
+    fn add(a: Term, b: Term) -> Term {
+        Term::BinOp(BinOp::Add, Box::new(a), Box::new(b))
+    }
+    fn undefined(name: &str) -> Result<Type, TypecheckError> {
+        Err(TypecheckError::Type(TypeError::UndefinedVariable(name.to_string())))
+    }
 
     fn assert_type_in(term: &Term, env: &Context, expected: Type) {
         let mut checker = BasicTypechecker;
@@ -253,5 +269,46 @@ mod tests {
             checker.typecheck_term(&app(var("f"), Term::True), &env),
             Err(TypecheckError::Type(TypeError::ArgTypeMismatch { expected: t_int(), actual: t_bool() }))
         );
+    }
+
+    #[test]
+    fn test_letfun_param_not_visible_in_body_of_in() {
+        let term = letfun("f", "x", t_arr(t_int(), t_int()), var("x"), var("x"));
+        assert_eq!(BasicTypechecker.typecheck(&term), undefined("x"));
+    }
+
+    #[test]
+    fn test_letfun_param_does_not_override_outer_binding() {
+        let env = Context::new().extend("x".to_string(), t_bool());
+        let term = letfun("f", "x", t_arr(t_int(), t_int()), var("x"), var("x"));
+        assert_type_in(&term, &env, t_bool());
+    }
+
+    #[test]
+    fn test_letfun_function_visible_in_its_body() {
+        // La funzione è ricorsiva: non terminerebbe, ma è ben tipata
+        let ty = t_arr(t_int(), t_int());
+        let term = letfun("f", "x", ty.clone(), app(var("f"), var("x")), var("f"));
+        assert_type_in(&term, &Context::new(), ty);
+    }
+
+    #[test]
+    fn test_letfun_param_shadows_function_name() {
+        let ty = t_arr(t_int(), t_int());
+        let term = letfun("f", "f", ty.clone(), add(var("f"), Term::Num(1)), var("f"));
+        assert_type_in(&term, &Context::new(), ty);
+    }
+
+    #[test]
+    fn test_inner_let_shadows_with_different_type() {
+        let term = let_("x", Term::Num(1), let_("x", Term::True, var("x")));
+        assert_type_in(&term, &Context::new(), t_bool());
+    }
+
+    #[test]
+    fn test_inner_let_does_not_leak_outside() {
+        // (let y = 1 in y) + y
+        let term = add(let_("y", Term::Num(1), var("y")), var("y"));
+        assert_eq!(BasicTypechecker.typecheck(&term), undefined("y"));
     }
 }
