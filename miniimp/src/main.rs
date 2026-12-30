@@ -1,5 +1,4 @@
-use std::io::Write;
-use std::process::{Command, ExitCode, Stdio};
+use std::process::{Command, ExitCode};
 use std::{env, fs};
 use std::path::{Path, PathBuf};
 use miniimp::{parser};

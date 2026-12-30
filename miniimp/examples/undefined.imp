@@ -1,0 +1,7 @@
+// must be rejected: x is defined in only one branch
+def main with input n output result as
+    if n < 0 then
+        x := 1
+    else
+        skip;
+    result := x

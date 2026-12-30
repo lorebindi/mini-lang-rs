@@ -1,0 +1,12 @@
+// n-th Fibonacci number
+def main with input n output result as
+    result := 0;
+    next := 1;
+    i := 0;
+    while i < n do
+        (
+            tmp := result + next;
+            result := next;
+            next := tmp;
+            i := i + 1
+        )
