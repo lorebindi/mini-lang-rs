@@ -7,8 +7,10 @@
 
 #![allow(dead_code)] // not every test file uses every helper
 
+use std::rc::Rc;
 use minifun::ast::*;
 use minifun::typing::*;
+use minifun::eval::{eval, Environment, Value};
 
 pub fn t_int() -> Type { Type::Int }
 pub fn t_bool() -> Type { Type::Bool }
@@ -33,4 +35,23 @@ pub fn fun_unannotated(p: &str, b: Term) -> Term {
 }
 pub fn letfun_unannotated(f: &str, p: &str, body: Term, in_: Term) -> Term {
     Term::LetFun(f.to_string(), p.to_string(), None, Box::new(body), Box::new(in_))
+}
+
+pub fn eval_term(term: &Term) -> Value {
+    let env = Rc::new(Environment::new());
+    eval(&env, term)
+}
+
+pub fn assert_num(value: Value, expected: i32) {
+    match value {
+        Value::Num(n) => assert_eq!(n, expected),
+        _ => panic!("expected Num({expected})"),
+    }
+}
+
+pub fn assert_bool(value: Value, expected: bool) {
+    match value {
+        Value::Bool(b) => assert_eq!(b, expected),
+        _ => panic!("expected Bool({expected})"),
+    }
 }

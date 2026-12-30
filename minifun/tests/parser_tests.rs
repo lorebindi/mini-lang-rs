@@ -547,10 +547,6 @@ fn test_parse_error_trailing_garbage() {
 
 // identifiers as substring
 
-fn test_var_prefixed_with_keyword() {
-    assert_ast("iffy", Term::Var("iffy".to_string()));
-}
-
 #[test]
 fn test_var_containing_keyword_words() {
     assert_ast("thenable", Term::Var("thenable".to_string()));
