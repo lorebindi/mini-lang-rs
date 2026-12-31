@@ -7,6 +7,7 @@ pub mod llvm;
 
 use std::error::Error;
 use std::path::Path;
+use std::process::Command;
 use inkwell::context::Context;
 
 use crate::ast::Prog;
@@ -25,7 +26,30 @@ pub fn generate_llvm(prog: &Prog, cfg: &CfGraph, extra_passes: Option<&str>, pat
     // Generate LLVM IR from the CFG.
     codegen.generate(prog, cfg)?;
 
-    // Mandatory pass: promote variables to SSA registers.
+    // Write the unoptimized IR (e.g. output.unopt.ll).
+    let unoptimized = path.with_extension("unopt.ll");
+    codegen.write_to_file(&unoptimized)?;
+
+    // mem2reg is mandatory, other passes are optional.
+    let passes = match extra_passes {
+        Some(extra) => format!("mem2reg,{extra}"),
+        None => "mem2reg".to_string(),
+    };
+
+    let status = Command::new("opt")
+        .arg("-S") // textual IR output
+        .arg(format!("-passes={passes}"))
+        .arg(&unoptimized)
+        .arg("-o")
+        .arg(path)
+        .status()?;
+
+    if !status.success() {
+        return Err(format!("opt failed: {status}").into());
+    }
+    Ok(())
+
+    /*// Mandatory pass: promote variables to SSA registers.
     codegen.optimize("mem2reg")?;
 
     // Optional additional optimizations.
@@ -35,5 +59,5 @@ pub fn generate_llvm(prog: &Prog, cfg: &CfGraph, extra_passes: Option<&str>, pat
 
     codegen.write_to_file(path)?;
 
-    Ok(())
+    Ok(())*/
 }

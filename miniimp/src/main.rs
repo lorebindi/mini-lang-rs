@@ -78,7 +78,14 @@ fn build(ir: &Path, source: &Path) -> Result<(), String> {
     let object = source.with_extension("o");
     let binary = source.with_extension("out");
 
-    execute(Command::new("clang").arg("-c").arg(ir).arg("-o").arg(&object))?;
+    execute(
+        Command::new("clang")
+            .arg("-Wno-override-module")
+            .arg("-c")
+            .arg(ir)
+            .arg("-o")
+            .arg(&object),
+    )?;
     execute(
         Command::new("clang")
             // The wrapper uses int64_t without including its header.
